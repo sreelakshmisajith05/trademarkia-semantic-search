@@ -1,11 +1,5 @@
 # Trademarkia AI/ML Engineer Task — Semantic Search over 20 Newsgroups
 
-![Python](https://img.shields.io/badge/Python-3.10-blue)
-![FastAPI](https://img.shields.io/badge/FastAPI-API-green)
-![Numpy](https://img.shields.io/badge/Numpy-Vector%20Search-orange)
-![ML](https://img.shields.io/badge/Machine%20Learning-Semantic%20Search-red)
-![License](https://img.shields.io/badge/License-MIT-lightgrey)
-
 ## What this does
 
 A semantic search engine over the 20 Newsgroups dataset using sentence embeddings, fuzzy clustering, and a cluster-routed semantic cache.
