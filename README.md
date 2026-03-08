@@ -32,8 +32,6 @@ python clustering.py
 uvicorn main:app --reload --port 8000
 ```
 
-Or just run `bash setup.sh` for steps 2–4 in one go.
-
 ---
 
 ## API
@@ -116,39 +114,3 @@ The standard choice in the FCM literature. At m=1.5 assignments get suspiciously
 Without routing, a cache with N entries requires N cosine comparisons per query. With K=15 clusters and balanced buckets, that drops to ~N/15. On a cache of 10k entries that's a 15× speedup — not needed at small scale but the design scales.
 
 ---
-
-## File structure
-
-```
-.
-├── prepare_embeddings.py   # Part 1: clean, embed, persist to ChromaDB
-├── clustering.py           # Part 2: Fuzzy C-Means from scratch
-├── cache/
-│   ├── __init__.py
-│   └── semantic_cache.py   # Part 3: cluster-routed semantic cache
-├── query_engine.py         # glue: embeddings + ChromaDB + cache
-├── api/
-│   └── main.py             # Part 4: FastAPI endpoints
-├── main.py                 # uvicorn entry point
-├── requirements.txt
-├── setup.sh
-├── Dockerfile
-└── README.md
-```
-
----
-
-## Docker (bonus)
-
-```bash
-# build (assumes embeddings + chroma_store already exist locally)
-docker build -t newsgroups-search .
-
-# run
-docker run -p 8000:8000 \
-  -v $(pwd)/chroma_store:/app/chroma_store \
-  -v $(pwd)/embeddings:/app/embeddings \
-  newsgroups-search
-```
-
-The volume mounts are important — they inject the pre-built embeddings and vector store into the container so you don't have to rebuild them inside the image.
