@@ -1,0 +1,646 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Newsgroups Semantic Search</title>
+<link href="https://fonts.googleapis.com/css2?family=Syne:wght@400;600;700;800&family=JetBrains+Mono:wght@300;400;500&display=swap" rel="stylesheet">
+<style>
+  :root {
+    --bg: #0a0a0f;
+    --surface: #111118;
+    --border: #1e1e2e;
+    --accent: #7c6af7;
+    --accent2: #f76a8c;
+    --text: #e8e8f0;
+    --muted: #6b6b8a;
+    --hit: #4ade80;
+    --miss: #f76a8c;
+  }
+
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+
+  body {
+    background: var(--bg);
+    color: var(--text);
+    font-family: 'Syne', sans-serif;
+    min-height: 100vh;
+    overflow-x: hidden;
+  }
+
+  /* animated background grid */
+  body::before {
+    content: '';
+    position: fixed;
+    inset: 0;
+    background-image:
+      linear-gradient(rgba(124,106,247,0.03) 1px, transparent 1px),
+      linear-gradient(90deg, rgba(124,106,247,0.03) 1px, transparent 1px);
+    background-size: 40px 40px;
+    pointer-events: none;
+    z-index: 0;
+  }
+
+  .glow-orb {
+    position: fixed;
+    width: 600px;
+    height: 600px;
+    border-radius: 50%;
+    background: radial-gradient(circle, rgba(124,106,247,0.08) 0%, transparent 70%);
+    pointer-events: none;
+    top: -200px;
+    right: -200px;
+    z-index: 0;
+  }
+
+  .glow-orb2 {
+    position: fixed;
+    width: 400px;
+    height: 400px;
+    border-radius: 50%;
+    background: radial-gradient(circle, rgba(247,106,140,0.06) 0%, transparent 70%);
+    pointer-events: none;
+    bottom: -100px;
+    left: -100px;
+    z-index: 0;
+  }
+
+  .container {
+    max-width: 900px;
+    margin: 0 auto;
+    padding: 60px 24px;
+    position: relative;
+    z-index: 1;
+  }
+
+  /* header */
+  header {
+    margin-bottom: 56px;
+    animation: fadeDown 0.6s ease both;
+  }
+
+  .eyebrow {
+    font-family: 'JetBrains Mono', monospace;
+    font-size: 11px;
+    font-weight: 400;
+    color: var(--accent);
+    letter-spacing: 0.2em;
+    text-transform: uppercase;
+    margin-bottom: 12px;
+    display: flex;
+    align-items: center;
+    gap: 8px;
+  }
+
+  .eyebrow::before {
+    content: '';
+    display: inline-block;
+    width: 24px;
+    height: 1px;
+    background: var(--accent);
+  }
+
+  h1 {
+    font-size: clamp(32px, 5vw, 52px);
+    font-weight: 800;
+    line-height: 1.05;
+    letter-spacing: -0.02em;
+    background: linear-gradient(135deg, var(--text) 0%, var(--muted) 100%);
+    -webkit-background-clip: text;
+    -webkit-text-fill-color: transparent;
+    background-clip: text;
+    margin-bottom: 16px;
+  }
+
+  .subtitle {
+    font-family: 'JetBrains Mono', monospace;
+    font-size: 13px;
+    color: var(--muted);
+    font-weight: 300;
+    line-height: 1.6;
+  }
+
+  /* stats bar */
+  .stats-bar {
+    display: flex;
+    gap: 2px;
+    margin-bottom: 40px;
+    animation: fadeUp 0.6s 0.1s ease both;
+  }
+
+  .stat-pill {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 6px;
+    padding: 10px 16px;
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    flex: 1;
+    cursor: pointer;
+    transition: border-color 0.2s;
+  }
+
+  .stat-pill:hover { border-color: var(--accent); }
+
+  .stat-label {
+    font-family: 'JetBrains Mono', monospace;
+    font-size: 10px;
+    color: var(--muted);
+    text-transform: uppercase;
+    letter-spacing: 0.1em;
+  }
+
+  .stat-value {
+    font-family: 'JetBrains Mono', monospace;
+    font-size: 15px;
+    font-weight: 500;
+    color: var(--text);
+    margin-left: auto;
+  }
+
+  .stat-dot {
+    width: 6px;
+    height: 6px;
+    border-radius: 50%;
+    background: var(--accent);
+    flex-shrink: 0;
+  }
+
+  /* search box */
+  .search-wrapper {
+    position: relative;
+    margin-bottom: 32px;
+    animation: fadeUp 0.6s 0.2s ease both;
+  }
+
+  .search-box {
+    width: 100%;
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 12px;
+    padding: 20px 140px 20px 56px;
+    font-family: 'Syne', sans-serif;
+    font-size: 16px;
+    font-weight: 400;
+    color: var(--text);
+    outline: none;
+    transition: border-color 0.2s, box-shadow 0.2s;
+    caret-color: var(--accent);
+  }
+
+  .search-box::placeholder { color: var(--muted); }
+
+  .search-box:focus {
+    border-color: var(--accent);
+    box-shadow: 0 0 0 3px rgba(124,106,247,0.1);
+  }
+
+  .search-icon {
+    position: absolute;
+    left: 18px;
+    top: 50%;
+    transform: translateY(-50%);
+    color: var(--muted);
+    font-size: 18px;
+    pointer-events: none;
+  }
+
+  .search-btn {
+    position: absolute;
+    right: 8px;
+    top: 50%;
+    transform: translateY(-50%);
+    background: var(--accent);
+    color: white;
+    border: none;
+    border-radius: 8px;
+    padding: 10px 20px;
+    font-family: 'Syne', sans-serif;
+    font-size: 13px;
+    font-weight: 600;
+    cursor: pointer;
+    transition: opacity 0.2s, transform 0.1s;
+    letter-spacing: 0.02em;
+  }
+
+  .search-btn:hover { opacity: 0.85; }
+  .search-btn:active { transform: translateY(-50%) scale(0.97); }
+  .search-btn:disabled { opacity: 0.4; cursor: not-allowed; }
+
+  /* example queries */
+  .examples {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+    margin-bottom: 48px;
+    animation: fadeUp 0.6s 0.3s ease both;
+  }
+
+  .example-chip {
+    background: transparent;
+    border: 1px solid var(--border);
+    border-radius: 20px;
+    padding: 6px 14px;
+    font-family: 'JetBrains Mono', monospace;
+    font-size: 11px;
+    color: var(--muted);
+    cursor: pointer;
+    transition: all 0.2s;
+    white-space: nowrap;
+  }
+
+  .example-chip:hover {
+    border-color: var(--accent);
+    color: var(--accent);
+    background: rgba(124,106,247,0.05);
+  }
+
+  /* results */
+  #results { animation: fadeUp 0.4s ease both; }
+
+  .cache-badge {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    padding: 6px 12px;
+    border-radius: 20px;
+    font-family: 'JetBrains Mono', monospace;
+    font-size: 11px;
+    font-weight: 500;
+    letter-spacing: 0.05em;
+    margin-bottom: 24px;
+  }
+
+  .cache-badge.hit {
+    background: rgba(74,222,128,0.1);
+    border: 1px solid rgba(74,222,128,0.2);
+    color: var(--hit);
+  }
+
+  .cache-badge.miss {
+    background: rgba(247,106,140,0.1);
+    border: 1px solid rgba(247,106,140,0.2);
+    color: var(--miss);
+  }
+
+  .cache-badge::before {
+    content: '';
+    width: 6px;
+    height: 6px;
+    border-radius: 50%;
+    background: currentColor;
+  }
+
+  .result-meta {
+    display: flex;
+    align-items: center;
+    gap: 16px;
+    margin-bottom: 24px;
+    flex-wrap: wrap;
+  }
+
+  .meta-tag {
+    font-family: 'JetBrains Mono', monospace;
+    font-size: 11px;
+    color: var(--muted);
+    display: flex;
+    align-items: center;
+    gap: 4px;
+  }
+
+  .meta-tag span { color: var(--text); }
+
+  .results-grid {
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+  }
+
+  .result-card {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    padding: 20px 24px;
+    transition: border-color 0.2s, transform 0.2s;
+    cursor: default;
+    animation: slideIn 0.3s ease both;
+  }
+
+  .result-card:nth-child(1) { animation-delay: 0.0s; }
+  .result-card:nth-child(2) { animation-delay: 0.05s; }
+  .result-card:nth-child(3) { animation-delay: 0.1s; }
+  .result-card:nth-child(4) { animation-delay: 0.15s; }
+  .result-card:nth-child(5) { animation-delay: 0.2s; }
+
+  .result-card:hover {
+    border-color: rgba(124,106,247,0.3);
+    transform: translateX(4px);
+  }
+
+  .result-header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    margin-bottom: 10px;
+    gap: 12px;
+  }
+
+  .result-category {
+    font-family: 'JetBrains Mono', monospace;
+    font-size: 11px;
+    font-weight: 500;
+    color: var(--accent);
+    background: rgba(124,106,247,0.1);
+    padding: 3px 10px;
+    border-radius: 4px;
+    border: 1px solid rgba(124,106,247,0.2);
+  }
+
+  .result-sim {
+    font-family: 'JetBrains Mono', monospace;
+    font-size: 12px;
+    color: var(--muted);
+    margin-left: auto;
+    flex-shrink: 0;
+  }
+
+  .sim-bar {
+    width: 60px;
+    height: 3px;
+    background: var(--border);
+    border-radius: 2px;
+    overflow: hidden;
+    display: inline-block;
+    vertical-align: middle;
+    margin-right: 6px;
+  }
+
+  .sim-fill {
+    height: 100%;
+    background: linear-gradient(90deg, var(--accent), var(--accent2));
+    border-radius: 2px;
+    transition: width 0.6s ease;
+  }
+
+  .result-text {
+    font-family: 'JetBrains Mono', monospace;
+    font-size: 12px;
+    color: var(--muted);
+    line-height: 1.7;
+    font-weight: 300;
+    display: -webkit-box;
+    -webkit-line-clamp: 3;
+    -webkit-box-orient: vertical;
+    overflow: hidden;
+  }
+
+  /* loading */
+  .loading {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    padding: 32px 0;
+    font-family: 'JetBrains Mono', monospace;
+    font-size: 12px;
+    color: var(--muted);
+  }
+
+  .spinner {
+    width: 16px;
+    height: 16px;
+    border: 2px solid var(--border);
+    border-top-color: var(--accent);
+    border-radius: 50%;
+    animation: spin 0.6s linear infinite;
+  }
+
+  /* flush btn */
+  .flush-btn {
+    background: transparent;
+    border: 1px solid var(--border);
+    color: var(--muted);
+    padding: 8px 16px;
+    border-radius: 6px;
+    font-family: 'JetBrains Mono', monospace;
+    font-size: 11px;
+    cursor: pointer;
+    transition: all 0.2s;
+    margin-top: 32px;
+  }
+
+  .flush-btn:hover {
+    border-color: var(--miss);
+    color: var(--miss);
+    background: rgba(247,106,140,0.05);
+  }
+
+  .empty-state {
+    text-align: center;
+    padding: 60px 0;
+    color: var(--muted);
+    font-family: 'JetBrains Mono', monospace;
+    font-size: 13px;
+  }
+
+  .empty-state .big {
+    font-size: 40px;
+    margin-bottom: 12px;
+    opacity: 0.3;
+  }
+
+  @keyframes fadeDown {
+    from { opacity: 0; transform: translateY(-16px); }
+    to   { opacity: 1; transform: translateY(0); }
+  }
+
+  @keyframes fadeUp {
+    from { opacity: 0; transform: translateY(16px); }
+    to   { opacity: 1; transform: translateY(0); }
+  }
+
+  @keyframes slideIn {
+    from { opacity: 0; transform: translateX(-12px); }
+    to   { opacity: 1; transform: translateX(0); }
+  }
+
+  @keyframes spin {
+    to { transform: rotate(360deg); }
+  }
+</style>
+</head>
+<body>
+<div class="glow-orb"></div>
+<div class="glow-orb2"></div>
+
+<div class="container">
+  <header>
+    <div class="eyebrow">semantic search engine</div>
+    <h1>20 Newsgroups<br>Vector Search</h1>
+    <p class="subtitle">// fuzzy-clustered corpus · semantic cache · 16,812 documents</p>
+  </header>
+
+  <div class="stats-bar" id="statsBar">
+    <div class="stat-pill">
+      <div class="stat-dot"></div>
+      <span class="stat-label">Cached</span>
+      <span class="stat-value" id="statEntries">—</span>
+    </div>
+    <div class="stat-pill">
+      <div class="stat-dot" style="background:var(--hit)"></div>
+      <span class="stat-label">Hit Rate</span>
+      <span class="stat-value" id="statHitRate">—</span>
+    </div>
+    <div class="stat-pill">
+      <div class="stat-dot" style="background:var(--accent2)"></div>
+      <span class="stat-label">Hits</span>
+      <span class="stat-value" id="statHits">—</span>
+    </div>
+    <div class="stat-pill">
+      <div class="stat-dot" style="background:var(--muted)"></div>
+      <span class="stat-label">Misses</span>
+      <span class="stat-value" id="statMisses">—</span>
+    </div>
+  </div>
+
+  <div class="search-wrapper">
+    <span class="search-icon">⌕</span>
+    <input
+      type="text"
+      class="search-box"
+      id="searchInput"
+      placeholder="Ask anything about the corpus..."
+      autocomplete="off"
+    />
+    <button class="search-btn" id="searchBtn" onclick="doSearch()">Search</button>
+  </div>
+
+  <div class="examples">
+    <span class="example-chip" onclick="setQuery(this)">Is there life on Mars?</span>
+    <span class="example-chip" onclick="setQuery(this)">Best GPU for gaming</span>
+    <span class="example-chip" onclick="setQuery(this)">Evidence for God's existence</span>
+    <span class="example-chip" onclick="setQuery(this)">Gun control legislation</span>
+    <span class="example-chip" onclick="setQuery(this)">NHL playoffs standings</span>
+    <span class="example-chip" onclick="setQuery(this)">How to configure X Windows on Linux</span>
+  </div>
+
+  <div id="results">
+    <div class="empty-state">
+      <div class="big">◎</div>
+      Enter a query to search the corpus
+    </div>
+  </div>
+
+  <button class="flush-btn" onclick="flushCache()">⌫ Flush Cache</button>
+</div>
+
+<script>
+  const API = 'http://localhost:8000';
+
+  async function loadStats() {
+    try {
+      const r = await fetch(`${API}/cache/stats`);
+      const d = await r.json();
+      document.getElementById('statEntries').textContent = d.total_entries;
+      document.getElementById('statHitRate').textContent = (d.hit_rate * 100).toFixed(0) + '%';
+      document.getElementById('statHits').textContent = d.hit_count;
+      document.getElementById('statMisses').textContent = d.miss_count;
+    } catch(e) {
+      console.warn('Stats fetch failed', e);
+    }
+  }
+
+  function setQuery(el) {
+    document.getElementById('searchInput').value = el.textContent;
+    doSearch();
+  }
+
+  document.getElementById('searchInput').addEventListener('keydown', e => {
+    if (e.key === 'Enter') doSearch();
+  });
+
+  async function doSearch() {
+    const query = document.getElementById('searchInput').value.trim();
+    if (!query) return;
+
+    const btn = document.getElementById('searchBtn');
+    btn.disabled = true;
+    btn.textContent = '...';
+
+    document.getElementById('results').innerHTML = `
+      <div class="loading">
+        <div class="spinner"></div>
+        embedding query and searching...
+      </div>`;
+
+    try {
+      const r = await fetch(`${API}/query`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ query })
+      });
+      const d = await r.json();
+      renderResults(d);
+      loadStats();
+    } catch(e) {
+      document.getElementById('results').innerHTML = `
+        <div class="empty-state">
+          <div class="big">⚠</div>
+          Could not reach API — is the server running?
+        </div>`;
+    } finally {
+      btn.disabled = false;
+      btn.textContent = 'Search';
+    }
+  }
+
+  function renderResults(d) {
+    const isHit = d.cache_hit;
+    const badgeClass = isHit ? 'hit' : 'miss';
+    const badgeText = isHit
+      ? `CACHE HIT · matched "${d.matched_query}" · sim ${d.similarity_score}`
+      : 'CACHE MISS · computed fresh';
+
+    const cards = (d.result || []).map((r, i) => {
+      const simPct = Math.round(r.similarity * 100);
+      return `
+        <div class="result-card">
+          <div class="result-header">
+            <span class="result-category">${r.category}</span>
+            <span class="result-sim">
+              <span class="sim-bar"><span class="sim-fill" style="width:${simPct}%"></span></span>
+              ${r.similarity.toFixed(3)}
+            </span>
+          </div>
+          <div class="result-text">${escHtml(r.text)}</div>
+        </div>`;
+    }).join('');
+
+    document.getElementById('results').innerHTML = `
+      <div class="cache-badge ${badgeClass}">${badgeText}</div>
+      <div class="result-meta">
+        <span class="meta-tag">cluster <span>${d.dominant_cluster}</span></span>
+        <span class="meta-tag">results <span>${(d.result||[]).length}</span></span>
+      </div>
+      <div class="results-grid">${cards}</div>`;
+  }
+
+  function escHtml(s) {
+    return s.replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;');
+  }
+
+  async function flushCache() {
+    await fetch(`${API}/cache`, { method: 'DELETE' });
+    loadStats();
+    document.getElementById('results').innerHTML = `
+      <div class="empty-state">
+        <div class="big">◎</div>
+        Cache flushed — enter a new query
+      </div>`;
+  }
+
+  loadStats();
+  setInterval(loadStats, 5000);
+</script>
+</body>
+</html>
